@@ -84,7 +84,16 @@ open class SimpleActivity : BaseSimpleActivity() {
     }
 
     protected fun showAddIncludedFolderDialog(callback: () -> Unit) {
-        FilePickerDialog(this, config.lastFilepickerPath, false, config.shouldShowHidden, false, true) {
+        FilePickerDialog(
+            activity = this,
+            currPath = config.lastFilepickerPath,
+            pickFile = false,
+            showHidden = config.shouldShowHidden,
+            showFAB = false,
+            canAddShowHiddenButton = true,
+            // Included folders must allow choosing Android/data subfolders when the OS exposes them.
+            enforceStorageRestrictions = false
+        ) {
             config.lastFilepickerPath = it
             config.addIncludedFolder(it)
             callback()
