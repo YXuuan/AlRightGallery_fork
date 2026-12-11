@@ -94,6 +94,28 @@ fun Context.getMediaLoadModel(path: String): Any {
     }
 }
 
+/**
+ * SAF-compatible file size for the delete confirmation dialog.
+ *
+ * FileDirItem.getProperSize() calls commons getAndroidSAFFileSize() for
+ * restricted Android/data paths, which assumes the granted tree root is
+ * Android/data itself. Our grants are concrete app subtrees (e.g.
+ * .../ThunderDownload), so ContentResolver.query throws
+ * "No root for ..." and crashes the main thread. Resolve the size through
+ * our grant-aware DocumentFile instead, and fall back to the cached size or 0.
+ */
+fun Context.getProperSizeSaF(fileDirItem: com.goodwy.commons.models.FileDirItem, countHidden: Boolean): Long {
+    return if (hasAndroidDataAccess(fileDirItem.path)) {
+        try {
+            getAndroidDataDocument(fileDirItem.path)?.length() ?: fileDirItem.size
+        } catch (_: Exception) {
+            fileDirItem.size
+        }
+    } else {
+        fileDirItem.getProperSize(this, countHidden)
+    }
+}
+
 fun Context.copyToCacheFile(path: String, displayName: String): File? {
     val uri = if (path.startsWith("content://", true)) {
         path.toUri()

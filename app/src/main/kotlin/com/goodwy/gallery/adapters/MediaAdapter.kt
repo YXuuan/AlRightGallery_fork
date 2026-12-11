@@ -504,7 +504,7 @@ class MediaAdapter(
         val selectedMedia = getSelectedItems()
         val firstPath = selectedMedia.first().path
         val fileDirItem = selectedMedia.first().toFileDirItem()
-        val size = fileDirItem.getProperSize(activity, countHidden = true).formatSize()
+        val size = activity.getProperSizeSaF(fileDirItem, countHidden = true).formatSize()
         val itemsAndSize = if (itemsCnt == 1) {
             fileDirItem.mediaStoreId = selectedMedia.first().mediaStoreId
             "\"${firstPath.getFilenameFromPath()}\" ($size)"
@@ -514,7 +514,7 @@ class MediaAdapter(
                 val curFileDirItem = medium.toFileDirItem()
                 fileDirItems.add(curFileDirItem)
             }
-            val fileSize = fileDirItems.sumByLong { it.getProperSize(activity, countHidden = true) }.formatSize()
+            val fileSize = fileDirItems.sumByLong { activity.getProperSizeSaF(it, countHidden = true) }.formatSize()
             val deleteItemsString = resources.getQuantityString(com.goodwy.commons.R.plurals.delete_items, itemsCnt, itemsCnt)
             "$deleteItemsString ($fileSize)"
         }

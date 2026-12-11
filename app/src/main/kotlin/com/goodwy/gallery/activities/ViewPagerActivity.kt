@@ -1129,7 +1129,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
 
     private fun askConfirmDelete() {
         val fileDirItem = getCurrentMedium()?.toFileDirItem() ?: return
-        val size = fileDirItem.getProperSize(this, countHidden = true).formatSize()
+        val size = getProperSizeSaF(fileDirItem, countHidden = true).formatSize()
         val filename = "\"${getCurrentPath().getFilenameFromPath()}\""
         val filenameAndSize = "$filename ($size)"
         val isInRecycleBin = getCurrentMedium()!!.getIsInRecycleBin()
