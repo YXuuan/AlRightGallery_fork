@@ -723,6 +723,36 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             .map { FileDirItem(it.absolutePath, it.name, true) }
             .toMutableList() as ArrayList<FileDirItem>
 
+        // SAF Android/data albums cannot be enumerated with java.io.File and
+        // commons' deleteFiles() builds wrongly-encoded documents for a deep
+        // subtree grant. Delete the granted document tree directly instead.
+        val safFolders = folders.filter { hasAndroidDataAccess(it.absolutePath) }
+        if (safFolders.isNotEmpty() && safFolders.size == folders.size) {
+            toast(com.goodwy.commons.R.plurals.delete_items, safFolders.size, safFolders.size)
+            ensureBackgroundThread {
+                var allOk = true
+                safFolders.forEach { folder ->
+                    val path = folder.absolutePath.trimEnd('/')
+                    // Remove cached media/db records for the whole subtree
+                    // before deleting the document (afterwards it can't be listed).
+                    deleteSafMediaTreeFromDB(path)
+                    if (deleteAndroidDataDocument(path)) {
+                        deleteDBPath(path)
+                        directoryDB.deleteDirPath(path)
+                    } else {
+                        allOk = false
+                    }
+                }
+                runOnUiThread {
+                    if (!allOk) {
+                        toast(com.goodwy.commons.R.string.unknown_error_occurred)
+                    }
+                    refreshItems()
+                }
+            }
+            return
+        }
+
         when {
             fileDirItems.isEmpty() -> return
             fileDirItems.size == 1 -> {

@@ -1121,6 +1121,24 @@ fun Context.deleteDBPath(path: String) {
     deleteMediumWithPath(path.replaceFirst(recycleBinPath, RECYCLE_BIN))
 }
 
+/**
+ * Remove media DB records for an entire SAF Android/data directory subtree.
+ * Call before deleting the document, since the tree can't be listed afterwards.
+ */
+fun Context.deleteSafMediaTreeFromDB(path: String) {
+    val normalized = path.trimEnd('/')
+    try {
+        listAndroidDataChildren(normalized, showHidden = true).forEach { child ->
+            if (child.isDirectory) {
+                deleteSafMediaTreeFromDB(child.path)
+            } else {
+                deleteDBPath(child.path)
+            }
+        }
+    } catch (_: Exception) {
+    }
+}
+
 fun Context.deleteMediumWithPath(path: String) {
     try {
         mediaDB.deleteMediumPath(path)
