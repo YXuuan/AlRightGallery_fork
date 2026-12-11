@@ -358,7 +358,10 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
             return
         }
 
-        if (!getDoesFilePathExist(mPath) && getPortraitPath() == "") {
+        // SAF-backed Android/data paths are content trees, not real filesystem
+        // paths. The plain getDoesFilePathExist() returns false for them and
+        // made the viewer finish() immediately on click ("nothing happens").
+        if (!doesFileOrPathExistSaF(mPath) && getPortraitPath() == "") {
             finish()
             return
         }
