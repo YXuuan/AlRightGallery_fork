@@ -12,7 +12,7 @@ import com.goodwy.commons.extensions.showKeyboard
 import com.goodwy.commons.extensions.toast
 import com.goodwy.commons.extensions.value
 import com.goodwy.commons.helpers.ensureBackgroundThread
-import com.goodwy.gallery.extensions.renameAndroidDataDocument
+import com.goodwy.gallery.helpers.renameAndroidDataDocument
 
 /**
  * Rename dialog for a file/folder under a granted Android/data SAF tree.
