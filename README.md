@@ -20,6 +20,14 @@ Your private moments are protected. Discover Right Gallery/Alright Gallery, wher
 
 核心实现见 `app/src/main/kotlin/com/goodwy/gallery/helpers/AndroidDataSafHelper.kt`：读取系统 `persistedUriPermissions`，用**最长路径前缀匹配**定位每个路径实际授权的树根（不依赖上游 commons "tree 根 = Android/data 根"的错误假设）；所有子文档 Uri 用 `DocumentsContract.buildDocumentUriUsingTree` 构造以继承授权，避免 `Permission Denial` / `No root for ...`。
 
+### 运行环境前提：需要解除 SAF 目录选择限制
+
+原生 Android 11+ 的系统文件选择器**不允许**通过 SAF 选取 `Android/data/`（以及部分 `Downloads` 子目录），因此本 fork 的"添加文件夹"能授权 `Android/data/` 依赖于设备上已安装解除该限制的模块：
+
+- **[NoStorageRestrict](https://github.com/DanGLVK/NoStorageRestrict)** —— Magisk 模块（要求 Magisk 20.x、Android 11+），移除通过文件管理器/SAF 选择 `Downloads`、`Android/data` 等文件夹时的系统限制；作者建议使用其 [Xposed 版本](https://github.com/Xposed-Modules-Repo/com.github.dan.nostoragerestrict) 以兼容原厂系统（Stock ROM）。
+
+> 本项目的 SAF 扫描、缩略图、浏览播放、删除/重命名/属性等实现均在"已取得 `Android/data/` 文档树授权"的前提下工作；若设备未安装上述模块、无法在选择器中看到或选中 `Android/data/`，则此功能不可用。
+
 ### 构建产物
 
 GitHub Actions（`.github/workflows/android-build.yml`）一次构建两个可安装的 APK：
