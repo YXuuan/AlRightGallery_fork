@@ -4,10 +4,12 @@ on:
   push:
     branches:
       - android-data-saf-actions-build
+    tags:
+      - 'v*'
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   assemble-debug:
@@ -93,3 +95,36 @@ jobs:
             app/build/outputs/apk/gplay/debugOriginal/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Create GitHub Release
+        if: success() && startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          APK_DIR="app/build/outputs/apk/gplay"
+          NOTES=$(cat <<EOF
+          ## Android/data 完整支持版本
+
+          在 fork 仓库基础上实现对 \`Android/data/\` 目录的完整支持：通过系统文档树选择器授权任意子目录，正常扫描、显示缩略图、查看图片、播放视频，并支持删除（文件/相册）、重命名、查看属性。
+
+          基于系统 persistedUriPermissions + 最长路径前缀匹配，SAF 子文档 Uri 用 buildDocumentUriUsingTree 构造以继承授权，绕开 commons "tree 根=Android/data 根" 的错误假设。
+
+          ### APK
+          - \`gallery-830-gplay-debugOriginal.apk\` — 包名 \`com.goodwy.gallery\`（原版包名）
+          - \`gallery-830-gplay-debug.apk\` — 包名 \`com.goodwy.gallery.debug\`
+
+          > 两个 APK 均为 debug 签名（未配置正式 release keystore），可直接安装。
+          EOF
+          )
+          APK_ORIGINAL=$(find "$APK_DIR/debugOriginal" -name '*.apk' | head -1)
+          APK_DEBUG=$(find "$APK_DIR/debug" -name '*.apk' | head -1)
+          test -n "$APK_ORIGINAL" && test -n "$APK_DEBUG"
+          gh release create "$TAG" \
+            "$APK_ORIGINAL" \
+            "$APK_DEBUG" \
+            --title "$TAG Android/data 完整支持" \
+            --notes "$NOTES" \
+            --verify-tag
+          echo "Release created: $TAG"
