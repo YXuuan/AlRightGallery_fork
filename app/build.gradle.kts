@@ -87,6 +87,9 @@ android {
             isDebuggable = true
             isMinifyEnabled = false
             applicationIdSuffix = ""
+            // Third-party AARs declare only debug/release BuildTypeAttr variants;
+            // fall back to their debug variant for this custom build type.
+            matchingFallbacks += listOf("debug")
         }
         release {
             isMinifyEnabled = true
