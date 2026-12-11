@@ -62,7 +62,7 @@ jobs:
       - name: Assemble debug APKs
         run: |
           set +e
-          gradle assembleGplayDebug --no-daemon --stacktrace > build.log 2>&1
+          gradle assembleGplayDebug assembleGplayDebugOriginal --no-daemon --stacktrace > build.log 2>&1
           status=$?
           set -e
           echo "Gradle exit code: $status" >> build.log
@@ -83,11 +83,13 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Upload debug APKs
+      - name: Upload APKs
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: gallery-gplay-debug-apk
-          path: app/build/outputs/apk/gplay/debug/*.apk
+          name: gallery-gplay-apks
+          path: |
+            app/build/outputs/apk/gplay/debug/*.apk
+            app/build/outputs/apk/gplay/debugOriginal/*.apk
           if-no-files-found: error
           retention-days: 30

@@ -80,6 +80,12 @@ android {
         debug {
             applicationIdSuffix = ".debug"
         }
+        // Build an installable APK that keeps the original applicationId
+        // (com.goodwy.gallery) but uses the debug build's signing/debuggable setup.
+        create("debugOriginal") {
+            initFrom(getByName("debug"))
+            applicationIdSuffix = ""
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
