@@ -1533,6 +1533,14 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         val invalidDirs = ArrayList<Directory>()
         val OTGPath = config.OTGPath
         dirs.filter { !it.areFavorites() && !it.isRecycleBin() }.forEach {
+            // SAF-backed Android/data directories are content:// trees, not real
+            // filesystem paths. getDoesFilePathExist() and File.list() both fail
+            // on them, so a freshly scanned folder is marked invalid and deleted
+            // right after the scan (thumbnails appear then vanish). Skip filesystem
+            // validation for any directory covered by a persistable SAF grant.
+            if (hasAndroidDataAccess(it.path)) {
+                return@forEach
+            }
             if (!getDoesFilePathExist(it.path, OTGPath)) {
                 invalidDirs.add(it)
             } else if (it.path != config.tempFolderPath && (!isRPlus() || isExternalStorageManager())) {
