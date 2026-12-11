@@ -728,7 +728,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         // subtree grant. Delete the granted document tree directly instead.
         val safFolders = folders.filter { hasAndroidDataAccess(it.absolutePath) }
         if (safFolders.isNotEmpty() && safFolders.size == folders.size) {
-            toast(com.goodwy.commons.R.plurals.delete_items, safFolders.size, safFolders.size)
+            toast(resources.getQuantityString(com.goodwy.commons.R.plurals.delete_items, safFolders.size, safFolders.size))
             ensureBackgroundThread {
                 var allOk = true
                 safFolders.forEach { folder ->
