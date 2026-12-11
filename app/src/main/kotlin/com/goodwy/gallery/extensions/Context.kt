@@ -106,11 +106,8 @@ fun Context.getMediaLoadModel(path: String): Any {
  */
 fun Context.getProperSizeSaF(fileDirItem: com.goodwy.commons.models.FileDirItem, countHidden: Boolean): Long {
     return if (hasAndroidDataAccess(fileDirItem.path)) {
-        try {
-            getAndroidDataDocument(fileDirItem.path)?.length() ?: fileDirItem.size
-        } catch (_: Exception) {
-            fileDirItem.size
-        }
+        val size = getAndroidDataDocumentSize(fileDirItem.path)
+        if (size >= 0) size else fileDirItem.size
     } else {
         fileDirItem.getProperSize(this, countHidden)
     }

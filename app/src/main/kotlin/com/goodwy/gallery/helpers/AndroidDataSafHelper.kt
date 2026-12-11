@@ -119,10 +119,71 @@ fun Context.getAndroidDataDocument(path: String): DocumentFile? {
 /** Content Uri for [path] that can be opened with ContentResolver, or null when not granted. */
 fun Context.getAndroidDataUri(path: String): Uri? =
     try {
-        getAndroidDataDocument(path)?.uri
+        // Build the document Uri directly via DocumentsContract instead of walking
+        // down with DocumentFile.findFile(). findFile issues a child query whose
+        // documentId is wrongly encoded for a deep subtree grant ("No root for ...").
+        getAndroidDataDocumentUri(path) ?: getAndroidDataDocument(path)?.uri
     } catch (_: Exception) {
         null
     }
+
+/**
+ * Build a document Uri directly from the granted tree document id plus the
+ * relative path. DocumentFile.findFile() issues a query whose generated
+ * documentId is wrongly encoded for a deep subtree grant ("No root for ..."),
+ * so for write operations (delete/copy/size) we construct the document Uri
+ * ourselves with DocumentsContract, which the provider accepts.
+ */
+fun Context.getAndroidDataDocumentUri(path: String): Uri? {
+    val grant = getAndroidDataTreeGrantForPath(path) ?: return null
+    val treeUri = try {
+        Uri.parse(grant.treeUriString)
+    } catch (_: Exception) {
+        return null
+    }
+    val authority = treeUri.authority ?: return null
+    val treeDocumentId = try {
+        DocumentsContract.getTreeDocumentId(treeUri)
+    } catch (_: Exception) {
+        return null
+    }
+    val root = grant.rootPath.trimEnd('/')
+    val relative = path.trimEnd('/').removePrefix(root).trim('/')
+    val documentId = if (relative.isEmpty()) treeDocumentId else "$treeDocumentId/$relative"
+    return try {
+        DocumentsContract.buildDocumentUri(authority, documentId)
+    } catch (_: Exception) {
+        null
+    }
+}
+
+/** Delete an Android/data file/folder through SAF, without java.io.File. */
+fun Context.deleteAndroidDataDocument(path: String): Boolean {
+    val uri = getAndroidDataDocumentUri(path) ?: return false
+    return try {
+        DocumentsContract.deleteDocument(contentResolver, uri)
+        true
+    } catch (_: Exception) {
+        false
+    }
+}
+
+/** Size of an Android/data document via SAF OpenableColumns, or -1 on failure. */
+fun Context.getAndroidDataDocumentSize(path: String): Long {
+    val uri = getAndroidDataDocumentUri(path) ?: return -1L
+    return try {
+        contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val idx = cursor.getColumnIndex(android.provider.OpenableColumns.SIZE)
+                if (idx >= 0 && !cursor.isNull(idx)) cursor.getLong(idx) else -1L
+            } else {
+                -1L
+            }
+        } ?: -1L
+    } catch (_: Exception) {
+        -1L
+    }
+}
 
 /**
  * List direct children of [path] using SAF only. Returns an empty list when

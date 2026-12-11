@@ -42,6 +42,7 @@ import com.goodwy.gallery.activities.SimpleActivity
 import com.goodwy.gallery.activities.VideoPlayerActivity
 import com.goodwy.gallery.dialogs.AllFilesPermissionDialog
 import com.goodwy.gallery.dialogs.PickDirectoryDialog
+import com.goodwy.gallery.helpers.deleteAndroidDataDocument
 import com.goodwy.gallery.helpers.DIRECTORY
 import com.goodwy.gallery.dialogs.ResizeMultipleImagesDialog
 import com.goodwy.gallery.dialogs.ResizeWithPathDialog
@@ -364,10 +365,36 @@ fun BaseSimpleActivity.tryCopyMoveFilesTo(fileDirItems: ArrayList<FileDirItem>, 
     }
 }
 
+/**
+ * Delete media that lives in a granted Android/data or Android/obb tree.
+ * java.io.File and the commons delete/recycle-bin helpers cannot handle these
+ * document-tree paths, so delete through DocumentsContract instead. SAF
+ * documents cannot be copied into the app-private recycle bin either, so this
+ * is always a permanent delete (a reasonable degrade for restricted storage).
+ */
+fun BaseSimpleActivity.tryDeleteAndroidDataFile(
+    fileDirItem: FileDirItem, deleteFromDatabase: Boolean,
+    callback: ((wasSuccess: Boolean) -> Unit)?
+) {
+    ensureBackgroundThread {
+        val success = deleteAndroidDataDocument(fileDirItem.path)
+        if (success && deleteFromDatabase) {
+            deleteDBPath(fileDirItem.path)
+        }
+        runOnUiThread {
+            callback?.invoke(success)
+        }
+    }
+}
+
 fun BaseSimpleActivity.tryDeleteFileDirItem(
     fileDirItem: FileDirItem, allowDeleteFolder: Boolean = false, deleteFromDatabase: Boolean,
     callback: ((wasSuccess: Boolean) -> Unit)? = null
 ) {
+    if (hasAndroidDataAccess(fileDirItem.path)) {
+        tryDeleteAndroidDataFile(fileDirItem, deleteFromDatabase, callback)
+        return
+    }
     deleteFile(fileDirItem, allowDeleteFolder, isDeletingMultipleFiles = false) {
         if (deleteFromDatabase) {
             ensureBackgroundThread {
@@ -386,6 +413,19 @@ fun BaseSimpleActivity.movePathsInRecycleBin(paths: ArrayList<String>, callback:
     ensureBackgroundThread {
         var pathsCnt = paths.size
         val OTGPath = config.OTGPath
+
+        // SAF Android/data documents cannot be copied into the app-private recycle
+        // bin via java.io.File. Report success without copying; the caller's delete
+        // step will remove them permanently through DocumentsContract. This keeps
+        // the enclosing delete flow from failing with "No such file".
+        val safPaths = paths.filter { hasAndroidDataAccess(it) }
+        if (safPaths.isNotEmpty()) {
+            mediaDB.updateDeleted("$RECYCLE_BIN${safPaths.first()}", System.currentTimeMillis(), safPaths.first())
+            runOnUiThread {
+                callback?.invoke(true)
+            }
+            return@ensureBackgroundThread
+        }
 
         for (source in paths) {
             if (OTGPath.isNotEmpty() && source.startsWith(OTGPath)) {

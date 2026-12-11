@@ -1195,6 +1195,28 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
     }
 
     private fun deleteFilteredFiles(filtered: ArrayList<FileDirItem>) {
+        val safItems = filtered.filter { hasAndroidDataAccess(it.path) }
+        if (safItems.isNotEmpty()) {
+            var remaining = safItems.size
+            safItems.forEach { item ->
+                tryDeleteAndroidDataFile(item, deleteFromDatabase = true) { success ->
+                    if (!success) {
+                        toast(com.goodwy.commons.R.string.unknown_error_occurred)
+                    }
+                    remaining--
+                    if (remaining == 0) {
+                        mMedia.removeAll { safItems.map { f -> f.path }.contains((it as? Medium)?.path) }
+                        if (mMedia.isEmpty()) {
+                            deleteDirectoryIfEmpty()
+                            deleteDBDirectory()
+                            finish()
+                        }
+                    }
+                }
+            }
+            return
+        }
+
         deleteFiles(filtered) {
             if (!it) {
                 toast(com.goodwy.commons.R.string.unknown_error_occurred)

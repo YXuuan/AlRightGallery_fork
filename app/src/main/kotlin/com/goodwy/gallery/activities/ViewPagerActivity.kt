@@ -1162,6 +1162,13 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
         }
 
         val fileDirItem = currentMedium.toFileDirItem()
+        // SAF Android/data documents cannot be moved into the app-private recycle
+        // bin; delete them permanently through the document provider instead.
+        if (hasAndroidDataAccess(path)) {
+            handleDeletion(fileDirItem)
+            return
+        }
+
         if (config.useRecycleBin && !skipRecycleBin && !getCurrentMedium()!!.getIsInRecycleBin()) {
             checkManageMediaOrHandleSAFDialogSdk30(fileDirItem.path) {
                 if (!it) {
