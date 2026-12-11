@@ -95,6 +95,20 @@ fun Context.getMediaLoadModel(path: String): Any {
 }
 
 /**
+ * Path to hand to commons PropertiesDialog. For a granted Android/data path
+ * commons' own SAF helpers build wrongly-encoded documents ("No root for ..."),
+ * so pass the tree-scoped content Uri instead: PropertiesDialog has a
+ * content:// branch that reads size/exif/resolution through ContentResolver.
+ */
+fun Context.getPathForProperties(path: String): String {
+    return if (path.startsWith("content://", true)) {
+        path
+    } else {
+        getAndroidDataUriOrNull(path)?.toString() ?: path
+    }
+}
+
+/**
  * SAF-compatible file size for the delete confirmation dialog.
  *
  * FileDirItem.getProperSize() calls commons getAndroidSAFFileSize() for

@@ -29,6 +29,7 @@ import com.goodwy.commons.views.MyRecyclerView
 import com.goodwy.gallery.R
 import com.goodwy.gallery.activities.ViewPagerActivity
 import com.goodwy.gallery.databinding.*
+import com.goodwy.gallery.dialogs.AndroidDataRenameDialog
 import com.goodwy.gallery.dialogs.DeleteWithRememberDialog
 import com.goodwy.gallery.extensions.*
 import com.goodwy.gallery.helpers.*
@@ -234,9 +235,9 @@ class MediaAdapter(
     private fun showProperties() {
         if (selectedKeys.size <= 1) {
             val path = getFirstSelectedItemPath() ?: return
-            PropertiesDialog(activity, path, config.shouldShowHidden)
+            PropertiesDialog(activity, activity.getPathForProperties(path), config.shouldShowHidden)
         } else {
-            val paths = getSelectedPaths()
+            val paths = getSelectedPaths().map { activity.getPathForProperties(it) }
             PropertiesDialog(activity, paths, config.shouldShowHidden)
         }
     }
@@ -258,15 +259,20 @@ class MediaAdapter(
         }
 
         if (selectedKeys.size == 1) {
-            RenameItemDialog(activity, firstPath) {
+            val onRenamed: (newPath: String) -> Unit = { newPath ->
                 ensureBackgroundThread {
-                    activity.updateDBMediaPath(firstPath, it)
+                    activity.updateDBMediaPath(firstPath, newPath)
 
                     activity.runOnUiThread {
                         listener?.refreshItems()
                         finishActMode()
                     }
                 }
+            }
+            if (activity.hasAndroidDataAccess(firstPath)) {
+                AndroidDataRenameDialog(activity, firstPath, isDirectory = false, callback = onRenamed)
+            } else {
+                RenameItemDialog(activity, firstPath, onRenamed)
             }
         } else {
             RenameDialog(activity, getSelectedPaths(), true) {

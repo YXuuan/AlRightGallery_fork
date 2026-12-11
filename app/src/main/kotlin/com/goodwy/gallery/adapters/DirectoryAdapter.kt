@@ -36,6 +36,7 @@ import com.goodwy.gallery.activities.MediaActivity
 import com.goodwy.gallery.databinding.DirectoryItemGridRoundedCornersBinding
 import com.goodwy.gallery.databinding.DirectoryItemGridSquareBinding
 import com.goodwy.gallery.databinding.DirectoryItemListBinding
+import com.goodwy.gallery.dialogs.AndroidDataRenameDialog
 import com.goodwy.gallery.dialogs.ConfirmDeleteFolderDialog
 import com.goodwy.gallery.dialogs.ExcludeFolderDialog
 import com.goodwy.gallery.dialogs.PickMediumDialog
@@ -244,14 +245,14 @@ class DirectoryAdapter(
             if (path != FAVORITES && path != RECYCLE_BIN) {
                 activity.handleLockedFolderOpening(path) { success ->
                     if (success) {
-                        PropertiesDialog(activity, path, config.shouldShowHidden)
+                        PropertiesDialog(activity, activity.getPathForProperties(path), config.shouldShowHidden)
                     }
                 }
             }
         } else {
             PropertiesDialog(activity, getSelectedPaths().filter {
                 it != FAVORITES && it != RECYCLE_BIN && !config.isFolderProtected(it)
-            }.toMutableList(), config.shouldShowHidden)
+            }.map { activity.getPathForProperties(it) }.toMutableList(), config.shouldShowHidden)
         }
     }
 
@@ -267,12 +268,14 @@ class DirectoryAdapter(
 
             activity.handleLockedFolderOpening(sourcePath) { success ->
                 if (success) {
-                    RenameItemDialog(activity, dir.absolutePath) {
+                    val onRenamed: (newPath: String) -> Unit = { newPath ->
                         activity.runOnUiThread {
                             firstDir.apply {
-                                path = it
-                                name = it.getFilenameFromPath()
-                                tmb = File(it, tmb.getFilenameFromPath()).absolutePath
+                                path = newPath
+                                name = newPath.getFilenameFromPath()
+                                if (!activity.hasAndroidDataAccess(sourcePath)) {
+                                    tmb = File(newPath, tmb.getFilenameFromPath()).absolutePath
+                                }
                             }
                             updateDirs(dirs)
                             ensureBackgroundThread {
@@ -284,6 +287,11 @@ class DirectoryAdapter(
                                 }
                             }
                         }
+                    }
+                    if (activity.hasAndroidDataAccess(sourcePath)) {
+                        AndroidDataRenameDialog(activity, sourcePath, isDirectory = true, callback = onRenamed)
+                    } else {
+                        RenameItemDialog(activity, dir.absolutePath, onRenamed)
                     }
                 }
             }

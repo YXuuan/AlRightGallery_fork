@@ -51,6 +51,7 @@ import com.goodwy.gallery.R
 import com.goodwy.gallery.adapters.MyPagerAdapter
 import com.goodwy.gallery.asynctasks.GetMediaAsynctask
 import com.goodwy.gallery.databinding.ActivityMediumBinding
+import com.goodwy.gallery.dialogs.AndroidDataRenameDialog
 import com.goodwy.gallery.dialogs.DeleteWithRememberDialog
 import com.goodwy.gallery.dialogs.SaveAsDialog
 import com.goodwy.gallery.dialogs.SlideshowDialog
@@ -843,7 +844,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
 
     private fun showProperties() {
         if (getCurrentMedium() != null) {
-            PropertiesDialog(this, getCurrentPath(), false)
+            PropertiesDialog(this, getPathForProperties(getCurrentPath()), false)
         }
     }
 
@@ -1259,16 +1260,22 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
             return
         }
 
-        RenameItemDialog(this, oldPath) {
+        val onRenamed: (newPath: String) -> Unit = { newPath ->
             getCurrentMedia().getOrNull(mPos)?.apply {
-                path = it
-                name = it.getFilenameFromPath()
+                path = newPath
+                name = newPath.getFilenameFromPath()
             }
 
             ensureBackgroundThread {
-                updateDBMediaPath(oldPath, it)
+                updateDBMediaPath(oldPath, newPath)
             }
             updateActionbarTitle()
+        }
+
+        if (hasAndroidDataAccess(oldPath)) {
+            AndroidDataRenameDialog(this, oldPath, isDirectory = false, callback = onRenamed)
+        } else {
+            RenameItemDialog(this, oldPath, onRenamed)
         }
     }
 

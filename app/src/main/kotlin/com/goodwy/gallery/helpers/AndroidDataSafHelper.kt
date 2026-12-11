@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
+import com.goodwy.commons.extensions.getParentPath
 import com.goodwy.commons.extensions.internalStoragePath
 import com.goodwy.commons.helpers.EXTERNAL_STORAGE_PROVIDER_AUTHORITY
 import com.goodwy.commons.models.FileDirItem
@@ -168,6 +169,25 @@ fun Context.deleteAndroidDataDocument(path: String): Boolean {
         true
     } catch (_: Exception) {
         false
+    }
+}
+
+/**
+ * Rename an Android/data file/folder through SAF. [newName] must be the
+ * display name only (no path). Uses the tree-scoped document Uri so the
+ * persisted grant is inherited; the commons renameAndroidSAFDocument builds
+ * a wrongly-encoded document id for a deep subtree grant and fails.
+ * Returns the new full filesystem path on success, null on failure.
+ */
+fun Context.renameAndroidDataDocument(path: String, newName: String): String? {
+    val uri = getAndroidDataDocumentUri(path) ?: return null
+    return try {
+        val renamed = DocumentsContract.renameDocument(contentResolver, uri, newName) ?: return null
+        val parent = path.getParentPath()
+        val displayName = DocumentsContract.getDocumentId(renamed).substringAfterLast('/')
+        "$parent/$displayName"
+    } catch (_: Exception) {
+        null
     }
 }
 
