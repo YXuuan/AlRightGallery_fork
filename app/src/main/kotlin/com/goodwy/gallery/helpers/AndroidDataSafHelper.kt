@@ -128,11 +128,15 @@ fun Context.getAndroidDataUri(path: String): Uri? =
     }
 
 /**
- * Build a document Uri directly from the granted tree document id plus the
- * relative path. DocumentFile.findFile() issues a query whose generated
- * documentId is wrongly encoded for a deep subtree grant ("No root for ..."),
- * so for write operations (delete/copy/size) we construct the document Uri
- * ourselves with DocumentsContract, which the provider accepts.
+ * Build a document Uri from the granted tree document id plus the relative
+ * path. The Uri MUST be built with [DocumentsContract.buildDocumentUriUsingTree]
+ * so it carries the persisted tree grant as a prefix. A plain
+ * [DocumentsContract.buildDocumentUri] produces a "bare" document Uri that
+ * does NOT inherit the tree permission and every read/write is rejected with
+ * `SecurityException: Permission Denial` by ExternalStorageProvider.
+ *
+ * We avoid DocumentFile.findFile() here because its child query generates a
+ * wrongly-encoded documentId for a deep subtree grant ("No root for ...").
  */
 fun Context.getAndroidDataDocumentUri(path: String): Uri? {
     val grant = getAndroidDataTreeGrantForPath(path) ?: return null
@@ -141,7 +145,6 @@ fun Context.getAndroidDataDocumentUri(path: String): Uri? {
     } catch (_: Exception) {
         return null
     }
-    val authority = treeUri.authority ?: return null
     val treeDocumentId = try {
         DocumentsContract.getTreeDocumentId(treeUri)
     } catch (_: Exception) {
@@ -151,7 +154,7 @@ fun Context.getAndroidDataDocumentUri(path: String): Uri? {
     val relative = path.trimEnd('/').removePrefix(root).trim('/')
     val documentId = if (relative.isEmpty()) treeDocumentId else "$treeDocumentId/$relative"
     return try {
-        DocumentsContract.buildDocumentUri(authority, documentId)
+        DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
     } catch (_: Exception) {
         null
     }
