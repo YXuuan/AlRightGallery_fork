@@ -81,12 +81,12 @@ android {
             applicationIdSuffix = ".debug"
         }
         // Build an installable APK that keeps the original applicationId
-        // (com.goodwy.gallery). AGP auto-signs debuggable variants with the
-        // built-in debug keystore, so no explicit signingConfig is needed.
+        // (com.goodwy.gallery), signed with the built-in debug keystore.
         create("debugOriginal") {
             isDebuggable = true
             isMinifyEnabled = false
             applicationIdSuffix = ""
+            signingConfig = signingConfigs.getByName("debug")
             // Third-party AARs declare only debug/release BuildTypeAttr variants;
             // fall back to their debug variant for this custom build type.
             matchingFallbacks += listOf("debug")
