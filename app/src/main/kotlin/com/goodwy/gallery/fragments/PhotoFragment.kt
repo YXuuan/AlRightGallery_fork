@@ -57,6 +57,7 @@ import com.goodwy.gallery.activities.ViewPagerActivity
 import com.goodwy.gallery.adapters.PortraitPhotosAdapter
 import com.goodwy.gallery.databinding.PagerPhotoItemBinding
 import com.goodwy.gallery.extensions.config
+import com.goodwy.gallery.extensions.copyToCacheFile
 import com.goodwy.gallery.extensions.getBottomActionsHeight
 import com.goodwy.gallery.extensions.sendFakeClick
 import com.goodwy.gallery.helpers.*
@@ -453,14 +454,26 @@ class PhotoFragment : ViewPagerFragment() {
 
     private fun loadAPNG() {
         if (context != null) {
-            val drawable = APNGDrawable.fromFile(mMedium.path)
+            val path = getFilePathToShow()
+            val filePath = if (path.startsWith("content://")) {
+                requireContext().copyToCacheFile(path, mMedium.name)?.absolutePath ?: return
+            } else {
+                path
+            }
+            val drawable = APNGDrawable.fromFile(filePath)
             binding.gesturesView.setImageDrawable(drawable)
         }
     }
 
     private fun loadAVIF() {
         if (context != null) {
-            val drawable = AVIFDrawable.fromFile(mMedium.path)
+            val path = getFilePathToShow()
+            val filePath = if (path.startsWith("content://")) {
+                requireContext().copyToCacheFile(path, mMedium.name)?.absolutePath ?: return
+            } else {
+                path
+            }
+            val drawable = AVIFDrawable.fromFile(filePath)
             if (drawable.intrinsicWidth == 0 || drawable.intrinsicHeight == 0) {
                 loadBitmap()
                 return
@@ -474,8 +487,13 @@ class PhotoFragment : ViewPagerFragment() {
         mHasInitialZoom = false
         if (context == null) return
         val path = getFilePathToShow()
-        if (path.isWebP()) {
-            val drawable = WebPDrawable.fromFile(path)
+        if (mMedium.name.isWebP()) {
+            val filePath = if (path.startsWith("content://")) {
+                requireContext().copyToCacheFile(path, mMedium.name)?.absolutePath ?: path
+            } else {
+                path
+            }
+            val drawable = WebPDrawable.fromFile(filePath)
             if (drawable.intrinsicWidth == 0) {
                 loadWithGlide(path, addZoomableView)
             } else {

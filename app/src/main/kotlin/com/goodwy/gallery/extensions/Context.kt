@@ -49,6 +49,7 @@ import com.goodwy.gallery.svg.SvgSoftwareLayerSetter
 import com.squareup.picasso.Picasso
 import java.io.File
 import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.util.Locale
@@ -63,6 +64,41 @@ fun Context.getHumanizedFilename(path: String): String {
 }
 
 val Context.config: Config get() = Config.newInstance(applicationContext)
+
+fun Context.hasAndroidDataAccess(path: String): Boolean {
+    return isRestrictedSAFOnlyRoot(path) && hasProperStoredAndroidTreeUri(path)
+}
+
+fun Context.getAndroidDataUriOrNull(path: String): Uri? {
+    return if (hasAndroidDataAccess(path)) getAndroidSAFUri(path) else null
+}
+
+fun Context.getMediaLoadModel(path: String): Any {
+    return when {
+        path.startsWith("content://", true) -> path
+        else -> getAndroidDataUriOrNull(path)?.toString() ?: path
+    }
+}
+
+fun Context.copyToCacheFile(path: String, displayName: String): File? {
+    val uri = if (path.startsWith("content://", true)) {
+        path.toUri()
+    } else {
+        getAndroidDataUriOrNull(path) ?: return null
+    }
+
+    val safeName = displayName.replace(Regex("[^A-Za-z0-9._-]"), "_").ifEmpty { "media" }
+    val targetDir = File(cacheDir, "android_data_media").apply { mkdirs() }
+    val target = File(targetDir, "${safeName.hashCode()}_$safeName")
+    if (!target.exists()) {
+        contentResolver.openInputStream(uri)?.use { input ->
+            FileOutputStream(target).use { output ->
+                input.copyTo(output)
+            }
+        } ?: return null
+    }
+    return target
+}
 
 val Context.widgetsDB: WidgetsDao
     get() = GalleryDatabase.getInstance(applicationContext).WidgetsDao()
@@ -658,9 +694,10 @@ fun Context.loadImageBase(
         )
     }
 
+    val loadModel = getMediaLoadModel(path)
     WebpBitmapFactory.sUseSystemDecoder = false // CVE-2023-4863
     var builder = Glide.with(applicationContext)
-        .load(path)
+        .load(loadModel)
         .apply(options)
         .set(WebpDownsampler.USE_SYSTEM_DECODER, false) // CVE-2023-4863
         .transition(getOptionalCrossFadeTransition(crossFadeDuration))
@@ -672,7 +709,7 @@ fun Context.loadImageBase(
             targetBitmap: Target<Drawable>,
             isFirstResource: Boolean
         ): Boolean {
-            if (tryLoadingWithPicasso) {
+            if (tryLoadingWithPicasso && !hasAndroidDataAccess(path)) {
                 tryLoadingWithPicasso(path, target, cropThumbnails, roundCorners, signature)
             } else {
                 onError?.invoke()
@@ -711,7 +748,7 @@ fun Context.loadSVG(
     var builder = Glide.with(applicationContext)
         .`as`(PictureDrawable::class.java)
         .listener(SvgSoftwareLayerSetter())
-        .load(path)
+        .load(getMediaLoadModel(path))
         .apply(options)
         .transition(getOptionalCrossFadeTransition(crossFadeDuration))
 

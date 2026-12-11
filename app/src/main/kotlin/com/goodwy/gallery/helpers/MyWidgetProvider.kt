@@ -22,6 +22,7 @@ import com.goodwy.gallery.activities.MediaActivity
 import com.goodwy.gallery.extensions.config
 import com.goodwy.gallery.extensions.directoryDB
 import com.goodwy.gallery.extensions.getFolderNameFromPath
+import com.goodwy.gallery.extensions.getMediaLoadModel
 import com.goodwy.gallery.extensions.widgetsDB
 import com.goodwy.gallery.models.Widget
 import kotlin.math.max
@@ -71,7 +72,7 @@ class MyWidgetProvider : AppWidgetProvider() {
                 try {
                     val image = Glide.with(context)
                         .asBitmap()
-                        .load(path)
+                        .load(context.getMediaLoadModel(path))
                         //.apply(options)
                         .transform(CenterCrop(), RoundedCorners(radius))
                         .submit(widgetSize, widgetSize)

@@ -1061,7 +1061,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
 
             Glide.with(this)
                 .asBitmap()
-                .load(File(path))
+                .load(getMediaLoadModel(path))
                 .apply(options)
                 .into(object : SimpleTarget<Bitmap>() {
                     override fun onResourceReady(

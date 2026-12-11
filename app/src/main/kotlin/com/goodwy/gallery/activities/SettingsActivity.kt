@@ -375,19 +375,9 @@ class SettingsActivity : SimpleActivity() {
 
     @SuppressLint("SetTextI18n")
     private fun setupManageIncludedFolders() {
-        if (isRPlus() && !isExternalStorageManager()) {
-            binding.settingsManageIncludedFolders.text =
-                "${getString(R.string.manage_included_folders)} (${getString(com.goodwy.commons.R.string.no_permission)})"
-        } else {
-            binding.settingsManageIncludedFolders.setText(R.string.manage_included_folders)
-        }
-
+        binding.settingsManageIncludedFolders.setText(R.string.manage_included_folders)
         binding.settingsManageIncludedFoldersHolder.setOnClickListener {
-            if (isRPlus() && !isExternalStorageManager()) {
-                GrantAllFilesDialog(this)
-            } else {
-                startActivity(Intent(this, IncludedFoldersActivity::class.java))
-            }
+            startActivity(Intent(this, IncludedFoldersActivity::class.java))
         }
         binding.settingsManageIncludedFoldersSize.text = config.includedFolders.size.toString()
     }

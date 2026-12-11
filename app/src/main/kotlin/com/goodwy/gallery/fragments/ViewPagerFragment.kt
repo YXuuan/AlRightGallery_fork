@@ -9,6 +9,7 @@ import androidx.exifinterface.media.ExifInterface
 import androidx.fragment.app.Fragment
 import com.goodwy.commons.extensions.*
 import com.goodwy.gallery.extensions.config
+import com.goodwy.gallery.extensions.hasAndroidDataAccess
 import com.goodwy.gallery.helpers.*
 import com.goodwy.gallery.models.Medium
 import java.io.File
@@ -100,10 +101,10 @@ abstract class ViewPagerFragment : Fragment() {
 
     fun getPathToLoad(medium: Medium): String {
         val context = context ?: return medium.path
-        return if (context.isPathOnOTG(medium.path)) {
-            medium.path.getOTGPublicPath(context)
-        } else {
-            medium.path
+        return when {
+            context.isPathOnOTG(medium.path) -> medium.path.getOTGPublicPath(context)
+            context.hasAndroidDataAccess(medium.path) -> context.getAndroidSAFUri(medium.path).toString()
+            else -> medium.path
         }
     }
 

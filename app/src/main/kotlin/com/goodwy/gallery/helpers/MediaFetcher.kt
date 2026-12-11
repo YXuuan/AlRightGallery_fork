@@ -12,6 +12,7 @@ import android.provider.MediaStore.Files
 import android.provider.MediaStore.Images
 import com.goodwy.commons.extensions.*
 import com.goodwy.commons.helpers.*
+import com.goodwy.commons.models.FileDirItem
 import com.goodwy.gallery.R
 import com.goodwy.gallery.extensions.*
 import com.goodwy.gallery.models.Medium
@@ -276,12 +277,51 @@ class MediaFetcher(val context: Context) {
 
     private fun addFolder(curFolders: HashSet<String>, folder: String) {
         curFolders.add(folder)
-        val files = File(folder).listFiles() ?: return
+        val files = getFolderItems(folder, context.config.shouldShowHidden, getProperFileSize = false)
         for (file in files) {
             if (file.isDirectory) {
-                addFolder(curFolders, file.absolutePath)
+                addFolder(curFolders, file.path)
             }
         }
+    }
+
+    private fun getFolderItems(folder: String, showHidden: Boolean, getProperFileSize: Boolean): ArrayList<FileDirItem> {
+        if (context.isRestrictedSAFOnlyRoot(folder)) {
+            if (!context.hasProperStoredAndroidTreeUri(folder)) {
+                return ArrayList()
+            }
+
+            val items = ArrayList<FileDirItem>()
+            context.getAndroidSAFFileItems(folder, showHidden, getProperFileSize) {
+                items.addAll(it)
+            }
+            return items
+        }
+
+        val files = File(folder).listFiles() ?: return ArrayList()
+        return files
+            .filter { showHidden || !it.name.startsWith(".") }
+            .mapTo(ArrayList()) {
+                FileDirItem(
+                    path = it.absolutePath,
+                    name = it.name,
+                    isDirectory = it.isDirectory,
+                    size = if (getProperFileSize && it.isFile) it.length() else 0L,
+                    modified = it.lastModified()
+                )
+            }
+    }
+
+    private fun getMediumSize(item: FileDirItem, fileSizes: HashMap<String, Long>): Long {
+        var size = fileSizes.remove(item.path)
+        if (size == null) {
+            size = item.size
+        }
+
+        if (size == 0L && !context.isRestrictedSAFOnlyRoot(item.path)) {
+            size = File(item.path).length()
+        }
+        return size
     }
 
     private fun getMediaInFolder(
@@ -304,10 +344,17 @@ class MediaFetcher(val context: Context) {
         val showPortraits = filterMedia and TYPE_PORTRAITS != 0
         val fileSizes = if (checkProperFileSize || checkFileExistence) getFolderSizes(folder) else HashMap()
 
-        val files = when (folder) {
-            FAVORITES -> favoritePaths.filter { showHidden || !it.contains("/.") }.map { File(it) }.toMutableList() as ArrayList<File>
-            RECYCLE_BIN -> deletedMedia.map { File(it.path) }.toMutableList() as ArrayList<File>
-            else -> File(folder).listFiles()?.toMutableList() ?: return media
+        val files: ArrayList<FileDirItem> = when (folder) {
+            FAVORITES -> favoritePaths.filter { showHidden || !it.contains("/.") }.mapTo(ArrayList()) {
+                val file = File(it)
+                FileDirItem(it, file.name, false, 0, if (checkProperFileSize || checkFileExistence) file.length() else 0L, file.lastModified())
+            }
+
+            RECYCLE_BIN -> deletedMedia.mapTo(ArrayList()) {
+                FileDirItem(it.path, it.name, false, 0, it.size, it.modified)
+            }
+
+            else -> getFolderItems(folder, showHidden, checkProperFileSize || checkFileExistence)
         }
 
         for (curFile in files) {
@@ -316,21 +363,23 @@ class MediaFetcher(val context: Context) {
                 break
             }
 
-            var path = file.absolutePath
+            var path = file.path
+            var filename = file.name
             var isPortrait = false
-            val isImage = path.isImageFast()
-            val isVideo = if (isImage) false else path.isVideoFast()
-            val isGif = if (isImage || isVideo) false else path.isGif()
-            val isRaw = if (isImage || isVideo || isGif) false else path.isRawFast()
-            val isSvg = if (isImage || isVideo || isGif || isRaw) false else path.isSvg()
+            val isImage = filename.isImageFast()
+            val isVideo = if (isImage) false else filename.isVideoFast()
+            val isGif = if (isImage || isVideo) false else filename.isGif()
+            val isRaw = if (isImage || isVideo || isGif) false else filename.isRawFast()
+            val isSvg = if (isImage || isVideo || isGif || isRaw) false else filename.isSvg()
 
             if (!isImage && !isVideo && !isGif && !isRaw && !isSvg) {
-                if (showPortraits && file.name.startsWith("img_", true) && file.isDirectory) {
-                    val portraitFiles = file.listFiles() ?: continue
+                if (showPortraits && filename.startsWith("img_", true) && file.isDirectory) {
+                    val portraitFiles = getFolderItems(file.path, showHidden, checkProperFileSize || checkFileExistence)
                     val cover = portraitFiles.firstOrNull { it.name.contains("cover", true) } ?: portraitFiles.firstOrNull()
-                    if (cover != null && !files.contains(cover)) {
+                    if (cover != null && !files.any { it.path == cover.path }) {
                         file = cover
-                        path = cover.absolutePath
+                        path = cover.path
+                        filename = cover.name
                         isPortrait = true
                     } else {
                         continue
@@ -355,24 +404,20 @@ class MediaFetcher(val context: Context) {
             if (isSvg && filterMedia and TYPE_SVGS == 0)
                 continue
 
-            val filename = file.name
             if (!showHidden && filename.startsWith('.'))
                 continue
 
             var size = 0L
             if (checkProperFileSize || checkFileExistence) {
-                var newSize = fileSizes.remove(path)
-                if (newSize == null) {
-                    newSize = file.length()
-                }
-                size = newSize
+                size = getMediumSize(file, fileSizes)
             }
 
             if ((checkProperFileSize || checkFileExistence) && size <= 0L) {
                 continue
             }
 
-            if (checkFileExistence && (!file.exists() || !file.isFile)) {
+            val isRestrictedPath = context.isRestrictedSAFOnlyRoot(path)
+            if (checkFileExistence && (file.isDirectory || (!isRestrictedPath && !File(path).isFile))) {
                 continue
             }
 
@@ -385,7 +430,7 @@ class MediaFetcher(val context: Context) {
                 var newLastModified = lastModifieds.remove(path)
                 if (newLastModified == null) {
                     newLastModified = if (getProperLastModified) {
-                        file.lastModified()
+                        file.modified
                     } else {
                         0L
                     }
@@ -393,7 +438,12 @@ class MediaFetcher(val context: Context) {
                 lastModified = newLastModified
 
                 var dateTaken = lastModified
-                val videoDuration = if (getVideoDurations && isVideo) context.getDuration(path) ?: 0 else 0
+                val durationPath = if (isRestrictedPath && context.hasProperStoredAndroidTreeUri(path)) {
+                    context.getAndroidSAFUri(path).toString()
+                } else {
+                    path
+                }
+                val videoDuration = if (getVideoDurations && isVideo) context.getDuration(durationPath) ?: 0 else 0
 
                 if (getProperDateTaken) {
                     var newDateTaken = dateTakens.remove(path)
@@ -401,7 +451,7 @@ class MediaFetcher(val context: Context) {
                         newDateTaken = if (getProperLastModified) {
                             lastModified
                         } else {
-                            file.lastModified()
+                            file.modified
                         }
                     }
                     dateTaken = newDateTaken
@@ -417,7 +467,7 @@ class MediaFetcher(val context: Context) {
                 }
 
                 val isFavorite = favoritePaths.contains(path)
-                val medium = Medium(null, filename, path, file.parent, lastModified, dateTaken, size, type, videoDuration, isFavorite, 0L, 0L)
+                val medium = Medium(null, filename, path, File(path).parent ?: "", lastModified, dateTaken, size, type, videoDuration, isFavorite, 0L, 0L)
                 media.add(medium)
             }
         }

@@ -270,7 +270,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
 
         updatePlaybackSpeed(mConfig.playbackSpeed)
         storeStateVariables()
-        Glide.with(context).load(mMedium.path).into(binding.videoPreview)
+        Glide.with(context).load(getPathToLoad(mMedium)).into(binding.videoPreview)
 
         // setMenuVisibility is not called at VideoActivity (third party intent)
         if (!mIsFragmentVisible && activity is VideoActivity) {
@@ -294,7 +294,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
                 videoPlayOutline.beGone()
                 mVolumeSideScroll.beGone()
                 mBrightnessSideScroll.beGone()
-                Glide.with(context).load(mMedium.path).into(videoPreview)
+                Glide.with(context).load(getPathToLoad(mMedium)).into(videoPreview)
             }
         }
 
@@ -507,8 +507,9 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         val shouldSkipInit = activity == null || mConfig.gestureVideoPlayer || mIsPanorama || mExoPlayer != null
         if (shouldSkipInit) return
 
-        val isContentUri = mMedium.path.startsWith("content://")
-        val uri = if (isContentUri) mMedium.path.toUri() else Uri.fromFile(File(mMedium.path))
+        val mediaPath = getPathToLoad(mMedium)
+        val isContentUri = mediaPath.startsWith("content://")
+        val uri = if (isContentUri) mediaPath.toUri() else Uri.fromFile(File(mediaPath))
         val dataSpec = DataSpec(uri)
         val fileDataSource = if (isContentUri) {
             ContentDataSource(requireContext())
