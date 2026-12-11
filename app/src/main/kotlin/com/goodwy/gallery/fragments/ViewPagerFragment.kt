@@ -103,7 +103,12 @@ abstract class ViewPagerFragment : Fragment() {
         val context = context ?: return medium.path
         return when {
             context.isPathOnOTG(medium.path) -> medium.path.getOTGPublicPath(context)
-            context.hasAndroidDataAccess(medium.path) -> context.getAndroidSAFUri(medium.path).toString()
+            // Use our grant-aware helper, not commons getAndroidSAFUri: the latter
+            // assumes the tree root is Android/data itself and throws "No root for
+            // ..." for the app-subdirectory trees Android 11+ actually grants,
+            // which breaks ExoPlayer playback of Android/data videos.
+            context.hasAndroidDataAccess(medium.path) ->
+                context.getAndroidDataUri(medium.path)?.toString() ?: medium.path
             else -> medium.path
         }
     }
