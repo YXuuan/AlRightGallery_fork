@@ -62,9 +62,30 @@ jobs:
         run: |
           sed -i 's/\r$//' ./gradlew
           chmod +x ./gradlew
-          bash ./gradlew assembleDebug --no-daemon --stacktrace
+          set +e
+          bash ./gradlew assembleDebug --no-daemon --stacktrace > build.log 2>&1
+          status=$?
+          set -e
+          echo "Gradle exit code: $status" >> build.log
+          {
+            echo "## Gradle build log"
+            echo '```text'
+            tail -n 200 build.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Upload debug APKs
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: gallery-debug-apks
