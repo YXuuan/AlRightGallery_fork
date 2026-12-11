@@ -73,6 +73,20 @@ fun Context.getAndroidDataUriOrNull(path: String): Uri? {
     return if (hasAndroidDataAccess(path)) getAndroidDataUri(path) else null
 }
 
+/**
+ * SAF-compatible existence check. The commons getDoesFilePathExist() resolves
+ * Android/data paths through DocumentFile helpers that assume the tree root is
+ * Android/data itself, which returns false for our granted app subtrees. That
+ * makes the cleanup tasks delete freshly scanned media and directories. Route
+ * those checks through our grant-based helper instead.
+ */
+fun Context.doesFileOrPathExistSaF(path: String, otgPathToUse: String? = null): Boolean {
+    return when {
+        isRestrictedSAFOnlyRoot(path) -> hasAndroidDataTreeAccess(path)
+        else -> getDoesFilePathExist(path, otgPathToUse)
+    }
+}
+
 fun Context.getMediaLoadModel(path: String): Any {
     return when {
         path.startsWith("content://", true) -> path
@@ -960,7 +974,7 @@ fun Context.getCachedMedia(
             val mediaToDelete = ArrayList<Medium>()
             // creating a new thread intentionally, do not reuse the common background thread
             Thread {
-                media.filter { !getDoesFilePathExist(it.path, OTGPath) }.forEach {
+                media.filter { !doesFileOrPathExistSaF(it.path, OTGPath) }.forEach {
                     if (it.path.startsWith(recycleBinPath)) {
                         deleteDBPath(it.path)
                     } else {
@@ -990,7 +1004,7 @@ fun Context.removeInvalidDBDirectories(dirs: ArrayList<Directory>? = null) {
     dirsToCheck.filter {
         !it.areFavorites()
             && !it.isRecycleBin()
-            && !getDoesFilePathExist(it.path, OTGPath)
+            && !doesFileOrPathExistSaF(it.path, OTGPath)
             && it.path != config.tempFolderPath
     }.forEach {
         try {
@@ -1215,14 +1229,14 @@ fun Context.createDirectoryFromMedia(
     var thumbnail: String? = null
 
     albumCovers.forEach {
-        if (it.path == path && getDoesFilePathExist(it.tmb, OTGPath)) {
+        if (it.path == path && doesFileOrPathExistSaF(it.tmb, OTGPath)) {
             thumbnail = it.tmb
         }
     }
 
     if (thumbnail == null) {
         val sortedMedia = grouped.filter { it is Medium }.toMutableList() as ArrayList<Medium>
-        thumbnail = sortedMedia.firstOrNull { getDoesFilePathExist(it.path, OTGPath) }?.path ?: ""
+        thumbnail = sortedMedia.firstOrNull { doesFileOrPathExistSaF(it.path, OTGPath) }?.path ?: ""
     }
 
     if (config.OTGPath.isNotEmpty() && thumbnail!!.startsWith(config.OTGPath)) {
