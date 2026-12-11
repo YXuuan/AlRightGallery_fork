@@ -66,11 +66,11 @@ fun Context.getHumanizedFilename(path: String): String {
 val Context.config: Config get() = Config.newInstance(applicationContext)
 
 fun Context.hasAndroidDataAccess(path: String): Boolean {
-    return isRestrictedSAFOnlyRoot(path) && hasProperStoredAndroidTreeUri(path)
+    return isRestrictedSAFOnlyRoot(path) && hasAndroidDataTreeAccess(path)
 }
 
 fun Context.getAndroidDataUriOrNull(path: String): Uri? {
-    return if (hasAndroidDataAccess(path)) getAndroidSAFUri(path) else null
+    return if (hasAndroidDataAccess(path)) getAndroidDataUri(path) else null
 }
 
 fun Context.getMediaLoadModel(path: String): Any {

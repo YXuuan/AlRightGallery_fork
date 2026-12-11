@@ -287,15 +287,11 @@ class MediaFetcher(val context: Context) {
 
     private fun getFolderItems(folder: String, showHidden: Boolean, getProperFileSize: Boolean): ArrayList<FileDirItem> {
         if (context.isRestrictedSAFOnlyRoot(folder)) {
-            if (!context.hasProperStoredAndroidTreeUri(folder)) {
-                return ArrayList()
-            }
-
-            val items = ArrayList<FileDirItem>()
-            context.getAndroidSAFFileItems(folder, showHidden, getProperFileSize) {
-                items.addAll(it)
-            }
-            return items
+            // Use the tree the user actually granted (which can be a deep
+            // Android/data/<app>/... subtree). If there is no matching grant
+            // we return an empty list instead of letting DocumentFile throw
+            // "No root for ..." for a manually added, unauthorised path.
+            return ArrayList(context.listAndroidDataChildren(folder, showHidden))
         }
 
         val files = File(folder).listFiles() ?: return ArrayList()
@@ -438,8 +434,8 @@ class MediaFetcher(val context: Context) {
                 lastModified = newLastModified
 
                 var dateTaken = lastModified
-                val durationPath = if (isRestrictedPath && context.hasProperStoredAndroidTreeUri(path)) {
-                    context.getAndroidSAFUri(path).toString()
+                val durationPath = if (isRestrictedPath) {
+                    context.getAndroidDataUriOrNull(path)?.toString() ?: path
                 } else {
                     path
                 }

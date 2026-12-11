@@ -7,15 +7,13 @@ import android.provider.DocumentsContract
 import android.provider.MediaStore.Images
 import android.provider.MediaStore.Video
 import android.view.WindowManager
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import com.goodwy.commons.activities.BaseSimpleActivity
-import com.goodwy.commons.dialogs.ConfirmationAdvancedDialog
-import com.goodwy.commons.dialogs.FilePickerDialog
 import com.goodwy.commons.extensions.*
-import com.goodwy.commons.helpers.OPEN_DOCUMENT_TREE_FOR_ANDROID_DATA_OR_OBB
 import com.goodwy.commons.helpers.ensureBackgroundThread
 import com.goodwy.commons.helpers.isPiePlus
-import com.goodwy.commons.helpers.isRPlus
 import com.goodwy.gallery.R
 import com.goodwy.gallery.dialogs.StoragePermissionRequiredDialog
 import com.goodwy.gallery.extensions.addPathToDB
@@ -88,66 +86,71 @@ open class SimpleActivity : BaseSimpleActivity() {
         }
     }
 
-    protected fun showAddIncludedFolderDialog(callback: () -> Unit) {
-        val androidDataPath = "${config.internalStoragePath}/Android/data/"
-        val pathNeedsPermission = listOf(config.lastFilepickerPath, androidDataPath).firstOrNull {
-            isRPlus() && isRestrictedSAFOnlyRoot(it) && !hasProperStoredAndroidTreeUri(it)
+    private var pendingIncludedFolderCallback: (() -> Unit)? = null
+
+    private val includedFolderTreeLauncher: ActivityResultLauncher<Uri?> =
+        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { treeUri ->
+            handleIncludedFolderTreeResult(treeUri)
         }
 
-        if (pathNeedsPermission == null) {
-            showIncludedFolderPicker(callback)
+    /**
+     * SAF document tree is used as the folder picker because on Android 11+
+     * it is the only way to grant access to Android/data subdirectories.
+     * The user picks the exact folder to include; the granted tree Uri is
+     * persisted by the system and later matched by AndroidDataSafHelper.
+     */
+    protected fun showAddIncludedFolderDialog(callback: () -> Unit) {
+        pendingIncludedFolderCallback = callback
+        try {
+            includedFolderTreeLauncher.launch(null)
+        } catch (_: Exception) {
+            pendingIncludedFolderCallback = null
+            toast(com.goodwy.commons.R.string.no_storage_permissions)
+        }
+    }
+
+    private fun handleIncludedFolderTreeResult(treeUri: Uri?) {
+        val callback = pendingIncludedFolderCallback
+        pendingIncludedFolderCallback = null
+
+        if (treeUri == null) {
+            callback?.invoke()
             return
         }
 
-        ConfirmationAdvancedDialog(
-            activity = this,
-            message = getString(com.goodwy.commons.R.string.confirm_storage_access_restricted_text),
-            positive = android.R.string.ok,
-            negative = android.R.string.cancel
-        ) { addAndroidData ->
-            if (addAndroidData) {
-                requestAndroidDataTreePermission(pathNeedsPermission) { granted ->
-                    if (granted) {
-                        config.lastFilepickerPath = pathNeedsPermission
-                        showIncludedFolderPicker(callback)
-                    }
-                }
-            } else {
-                showIncludedFolderPicker(callback)
-            }
+        val takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        try {
+            contentResolver.takePersistableUriPermission(treeUri, takeFlags)
+        } catch (_: Exception) {
+        }
+
+        val path = getFilesystemPathFromTreeUri(treeUri)
+        if (path == null) {
+            toast(com.goodwy.commons.R.string.no_storage_permissions)
+            callback?.invoke()
+            return
+        }
+
+        storeIncludedFolder(path) {
+            callback?.invoke()
         }
     }
 
-    private fun showIncludedFolderPicker(callback: () -> Unit) {
-        FilePickerDialog(
-            activity = this,
-            currPath = config.lastFilepickerPath,
-            pickFile = false,
-            showHidden = config.shouldShowHidden,
-            showFAB = false,
-            canAddShowHiddenButton = true,
-            // Included folders must allow choosing Android/data subfolders when the OS exposes them.
-            enforceStorageRestrictions = false
-        ) { pickedPath ->
-            storeIncludedFolder(pickedPath, callback)
-        }
-    }
+    /** Convert a SAF tree Uri (external storage provider) into a filesystem path. */
+    private fun getFilesystemPathFromTreeUri(uri: Uri): String? {
+        val documentId = try {
+            DocumentsContract.getTreeDocumentId(uri)
+        } catch (_: Exception) {
+            null
+        } ?: return null
 
-    private fun requestAndroidDataTreePermission(path: String, callback: (granted: Boolean) -> Unit) {
-        checkedDocumentPath = path
-        BaseSimpleActivity.funAfterSAFPermission = { granted ->
-            callback(granted)
-        }
+        val colonIndex = documentId.indexOf(':')
+        if (colonIndex <= 0) return null
 
-        Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
-            putExtra(DocumentsContract.EXTRA_INITIAL_URI, createAndroidDataOrObbUri(path))
-            try {
-                startActivityForResult(this, OPEN_DOCUMENT_TREE_FOR_ANDROID_DATA_OR_OBB)
-            } catch (_: Exception) {
-                BaseSimpleActivity.funAfterSAFPermission = null
-                callback(false)
-            }
-        }
+        val relativePath = documentId.substring(colonIndex + 1).trim('/')
+        if (relativePath.isEmpty()) return null
+
+        return "${config.internalStoragePath.trimEnd('/')}/$relativePath"
     }
 
     private fun storeIncludedFolder(path: String, callback: () -> Unit) {
