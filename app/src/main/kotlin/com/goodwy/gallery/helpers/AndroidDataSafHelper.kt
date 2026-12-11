@@ -150,7 +150,7 @@ fun Context.listAndroidDataChildren(path: String, showHidden: Boolean): List<Fil
                     path = "$normalizedPath/$name",
                     name = name,
                     isDirectory = file.isDirectory,
-                    childrenCount = 0,
+                    children = 0,
                     size = if (file.isFile) {
                         try { file.length() } catch (_: Exception) { 0L }
                     } else {
